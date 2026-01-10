@@ -1,0 +1,14 @@
+{
+  "domain": "example.com",
+  "max_ttl_ready": 300,
+  "records": {
+    "A": ["93.184.216.34"],
+    "AAAA": ["2606:2800:220:1:248:1893:25c8:1946"],
+    "MX": ["10 aspmx.l.google.com."],
+    "TXT": ["v=spf1 include:_spf.google.com ~all"],
+    "CNAME": {
+      "www": "example.com."
+    },
+    "_dmarc.TXT": ["v=DMARC1; p=quarantine; pct=100; rua=mailto:dmarc@example.com"]
+  }
+}
