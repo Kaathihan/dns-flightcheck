@@ -1,0 +1,44 @@
+# Dependabot configuration
+# - semver-major updates are ignored so breaking releases are reviewed and
+#   adopted deliberately rather than auto-PR'd into CI.
+# - A 7-day cooldown delays adopting newly published releases, reducing exposure
+#   to compromised or yanked upstream versions (supply-chain defense).
+#   Note: GitHub Dependabot security updates bypass both limits automatically.
+
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      github-actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      pip-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"
+    cooldown:
+      default-days: 7

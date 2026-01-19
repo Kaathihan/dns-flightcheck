@@ -109,3 +109,7 @@ pytest
 ```
 
 All unit and integration tests mock network DNS and TLS calls so the suite runs deterministically offline.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for the threat model, security controls, known limits, and private vulnerability reporting.
