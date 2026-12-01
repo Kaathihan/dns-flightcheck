@@ -1,8 +1,17 @@
 # dns-flightcheck
 
+[![CI](https://github.com/Kaathihan/dns-flightcheck/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaathihan/dns-flightcheck/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/Kaathihan/dns-flightcheck/actions/workflows/codeql.yml/badge.svg)](https://github.com/Kaathihan/dns-flightcheck/actions/workflows/codeql.yml)
+
 **Multi-Client DNS, Email Auth & Cutover Time-Machine CLI for MSPs.**
 
 `dns-flightcheck` helps Managed Service Providers (MSPs) and systems engineers audit client domains, catch RFC 7208 SPF lookup-limit failures before they break mail delivery, track historical DNS/email-auth snapshots in SQLite, and validate pre-cutover TTL readiness and record diffs before flipping nameservers.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/hero-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/hero-light.svg">
+  <img alt="dns-flightcheck terminal preview" src="assets/hero-light.svg" width="880">
+</picture>
 
 ---
 
@@ -99,6 +108,25 @@ Record Diff:
   [MATCH] example.com MX (live TTL 300s)
       = 10 aspmx.l.google.com
 ```
+
+---
+
+## Field Use Cases
+
+### 1. Pre-Cutover Nameserver Migration Readiness
+- **Scenario:** An MSP is migrating a client domain to a new DNS provider over the weekend and must ensure TTLs are lowered and no MX/SPF/DMARC records are dropped during the cutover.
+- **Command:** `dns-flightcheck cutover example.com --live-compare ns1.new-dns-provider.com --max-ttl 300`
+- **Outcome:** Flags any live records with TTLs above `300s` and prints a record-by-record diff against the target nameserver before nameserver delegation is changed.
+
+### 2. Catching RFC 7208 SPF 10-Lookup PermErrors Before Mail Breaks
+- **Scenario:** Marketing requests adding a new bulk-email vendor `include:` to an already crowded SPF record.
+- **Command:** `dns-flightcheck spf example.com --json`
+- **Outcome:** Recursively walks all `include:`, `redirect=`, `a`, `mx`, and `exists:` mechanisms, reports the exact lookup count against the RFC 7208 limit of 10, and flags loops or weak `+all` qualifiers.
+
+### 3. Multi-Client Audit & Time-Machine Drift Investigation
+- **Scenario:** A client reports sudden email deliverability drops and suspects an unauthorized DNS change earlier in the week.
+- **Command:** `dns-flightcheck audit example.com --save --md report.md && dns-flightcheck history example.com --diff`
+- **Outcome:** Audits MX, SPF, DMARC, DKIM, MTA-STS, and TLS expiry, saves a SQLite snapshot, and diffs against the previous known-good state to surface exact record changes.
 
 ---
 
