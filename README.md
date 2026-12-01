@@ -130,6 +130,21 @@ Record Diff:
 
 ---
 
+## Runnable Examples
+
+End-to-end runnable scripts and sample output are available in [`examples/`](examples/):
+
+- [`examples/demo.sh`](examples/demo.sh) — Bash demo script (runs SPF check and cutover readiness diff into a temporary directory)
+- [`examples/demo.ps1`](examples/demo.ps1) — Windows PowerShell equivalent
+- [`examples/sample_cutover_plan.json`](examples/sample_cutover_plan.json) — Sample declarative cutover target plan
+- [`examples/sample-cutover-report.md`](examples/sample-cutover-report.md) — Real generated Markdown cutover readiness report
+
+```bash
+./examples/demo.sh
+```
+
+---
+
 ## Running Tests
 
 ```bash
