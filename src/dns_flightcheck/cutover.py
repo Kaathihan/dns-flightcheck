@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
@@ -226,8 +227,15 @@ def run_cutover_plan(
     diffs: list[CutoverDiffItem] = []
     ttl_warnings: list[TTLWarning] = []
 
-    for entry in planned_records:
-        live_res = live_client.query(entry.fqdn, entry.rdtype)
+    if planned_records:
+        with ThreadPoolExecutor(max_workers=min(8, len(planned_records))) as pool:
+            live_results = list(
+                pool.map(lambda e: live_client.query(e.fqdn, e.rdtype), planned_records)
+            )
+    else:
+        live_results = []
+
+    for entry, live_res in zip(planned_records, live_results):
         if live_res.ttl is not None and live_res.ttl > max_ttl:
             ttl_warnings.append(
                 TTLWarning(
@@ -286,9 +294,15 @@ def run_live_compare(
     diffs: list[CutoverDiffItem] = []
     ttl_warnings: list[TTLWarning] = []
 
-    for fqdn, rdtype in checks:
-        live_res = live_client.query(fqdn, rdtype)
-        target_res = target_client.query(fqdn, rdtype)
+    with ThreadPoolExecutor(max_workers=min(8, len(checks) * 2)) as pool:
+        live_futures = [pool.submit(live_client.query, fqdn, rdtype) for fqdn, rdtype in checks]
+        target_futures = [pool.submit(target_client.query, fqdn, rdtype) for fqdn, rdtype in checks]
+        paired = [
+            (fqdn, rdtype, lf.result(), tf.result())
+            for (fqdn, rdtype), lf, tf in zip(checks, live_futures, target_futures)
+        ]
+
+    for fqdn, rdtype, live_res, target_res in paired:
         if not live_res.records and not target_res.records:
             continue
 

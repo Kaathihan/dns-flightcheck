@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Callable
@@ -227,6 +228,22 @@ def _audit_dmarc(domain: str, client: ResolverProtocol, issues: list[AuditIssue]
     )
 
 
+def _probe_dkim_selector(
+    domain: str,
+    client: ResolverProtocol,
+    sel: str,
+) -> tuple[str, str | None, int | None]:
+    qname = f"{sel}._domainkey.{domain}"
+    res = client.query(qname, "TXT")
+    if res.ok:
+        return sel, res.records[0], res.ttl
+    # Some providers publish CNAMEs for DKIM selectors (e.g. Microsoft 365 selector1/selector2)
+    cname_res = client.query(qname, "CNAME")
+    if cname_res.ok:
+        return sel, f"CNAME -> {cname_res.records[0]}", cname_res.ttl
+    return sel, None, None
+
+
 def _audit_dkim(
     domain: str,
     client: ResolverProtocol,
@@ -235,18 +252,15 @@ def _audit_dkim(
 ) -> DKIMResult:
     found: dict[str, str] = {}
     ttls: dict[str, int | None] = {}
-    for sel in selectors:
-        qname = f"{sel}._domainkey.{domain}"
-        res = client.query(qname, "TXT")
-        if res.ok:
-            found[sel] = res.records[0]
-            ttls[sel] = res.ttl
-            continue
-        # Some providers publish CNAMEs for DKIM selectors (e.g. Microsoft 365 selector1/selector2)
-        cname_res = client.query(qname, "CNAME")
-        if cname_res.ok:
-            found[sel] = f"CNAME -> {cname_res.records[0]}"
-            ttls[sel] = cname_res.ttl
+    if selectors:
+        with ThreadPoolExecutor(max_workers=min(8, len(selectors))) as pool:
+            results = list(
+                pool.map(lambda s: _probe_dkim_selector(domain, client, s), selectors)
+            )
+        for sel, val, ttl in results:
+            if val is not None:
+                found[sel] = val
+                ttls[sel] = ttl
 
     if not found:
         issues.append(
@@ -297,10 +311,15 @@ def audit_domain(
     clean_domain = domain.rstrip(".").lower()
     issues: list[AuditIssue] = []
 
-    a_res = client.query(clean_domain, "A")
-    aaaa_res = client.query(clean_domain, "AAAA")
-    ns_res = client.query(clean_domain, "NS")
-    txt_res = client.query(clean_domain, "TXT")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        f_a = pool.submit(client.query, clean_domain, "A")
+        f_aaaa = pool.submit(client.query, clean_domain, "AAAA")
+        f_ns = pool.submit(client.query, clean_domain, "NS")
+        f_txt = pool.submit(client.query, clean_domain, "TXT")
+        a_res = f_a.result()
+        aaaa_res = f_aaaa.result()
+        ns_res = f_ns.result()
+        txt_res = f_txt.result()
 
     mx_list, mx_ttl = _audit_mx(clean_domain, client, issues)
     spf_res = analyze_spf(clean_domain, client)
